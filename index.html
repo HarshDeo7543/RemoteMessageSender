@@ -1,0 +1,92 @@
+<!-- 
+ 
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Mastodon Image Post Demo (preview fixed)</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    .thumbs { margin-top: 12px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .thumb { width: 150px; border: 1px solid #ccc; padding: 4px; background: #fafafa; text-align:center; }
+    .thumb img { max-width:100%; height:auto; display:block; }
+    .meta { font-size:12px; color:#333; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    #status { margin-top:12px; }
+  </style>
+</head>
+<body>
+  <h2>Mastodon: Upload & Post Image</h2>
+
+  <!-- make sure id is exactly uploadForm -->
+  <form id="uploadForm">
+    <input id="fileInput" type="file" name="image" accept="image/*" required />
+    <br/><br/>
+    <input type="text" name="text" placeholder="Write a caption (optional)" style="width:300px;" />
+    <br/><br/>
+    <button type="submit">Upload & Post</button>
+  </form>
+
+  <!-- make sure id is exactly previewContainer -->
+  <div id="previewContainer" class="thumbs" aria-live="polite"></div>
+
+  <p id="status"></p>
+
+  <!-- script placed after the elements -->
+  <script>
+    // grab elements
+    const formEl = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('fileInput');
+    const previewContainer = document.getElementById('previewContainer');
+    const statusP = document.getElementById('status');
+
+    // quick defensive check (should not trigger with this HTML)
+    if (!formEl || !fileInput || !previewContainer) {
+      console.error('Missing expected element(s). formEl:', !!formEl, 'fileInput:', !!fileInput, 'previewContainer:', !!previewContainer);
+    }
+
+    // preview handler
+    fileInput.addEventListener('change', (event) => {
+      previewContainer.innerHTML = '';
+      const files = event.target.files;
+      if (!files || files.length === 0) return;
+      const file = files[0];
+      if (!file.type.startsWith('image/')) {
+        previewContainer.textContent = 'Selected file is not an image.';
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const thumb = document.createElement('div');
+      thumb.className = 'thumb';
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = file.name;
+      img.onload = () => URL.revokeObjectURL(url);
+      const meta = document.createElement('div');
+      meta.className = 'meta';
+      meta.textContent = file.name + ' — ' + Math.round(file.size / 1024) + ' KB';
+      thumb.appendChild(img);
+      thumb.appendChild(meta);
+      previewContainer.appendChild(thumb);
+    });
+
+    // submit handler (keeps your existing upload logic)
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      statusP.textContent = 'Uploading...';
+      try {
+        const res = await fetch('/upload-and-post', { method: 'POST', body: new FormData(formEl) });
+        const json = await res.json();
+        if (!res.ok) {
+          statusP.textContent = 'Error: ' + (json.error || JSON.stringify(json));
+          return;
+        }
+        statusP.innerHTML = 'Posted! <a href="' + json.url + '" target="_blank" rel="noopener">View on Mastodon</a>';
+      } catch (err) {
+        statusP.textContent = 'Network error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
